@@ -102,6 +102,9 @@ public class Pop3Service extends Service {
             long inboxId = Mailbox.findMailboxOfType(mContext, att.mAccountKey, Mailbox.TYPE_INBOX);
             if (inboxId == Mailbox.NO_MAILBOX) return;
             // We load attachments during a sync
+            if (Utilities.copyAttachmentFromLocal(mContext, att, callback) > 0) {
+                return;
+            }
             requestSync(inboxId, true, 0);
         }
     };

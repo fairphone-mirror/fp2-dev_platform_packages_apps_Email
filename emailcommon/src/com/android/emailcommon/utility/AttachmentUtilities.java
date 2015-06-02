@@ -31,6 +31,8 @@ import android.webkit.MimeTypeMap;
 import com.android.emailcommon.Logging;
 import com.android.emailcommon.provider.EmailContent.Attachment;
 import com.android.emailcommon.provider.EmailContent.AttachmentColumns;
+import com.android.emailcommon.provider.EmailContent.Body;
+import com.android.emailcommon.provider.EmailContent.BodyColumns;
 import com.android.emailcommon.provider.EmailContent.Message;
 import com.android.emailcommon.provider.EmailContent.MessageColumns;
 import com.android.mail.providers.UIProvider;
@@ -460,5 +462,84 @@ public class AttachmentUtilities {
             cv.put(AttachmentColumns.UI_STATE, UIProvider.AttachmentState.FAILED);
         }
         context.getContentResolver().update(uri, cv, null, null);
+    }
+    /**
+     * Save the attachment to its final resting place (cache or sd card)
+     */
+    public static long saveAttachments(Context context, InputStream in, Attachment attachment) {
+        Uri uri = ContentUris.withAppendedId(Attachment.CONTENT_URI, attachment.mId);
+        ContentValues cv = new ContentValues();
+        long attachmentId = attachment.mId;
+        long accountId = attachment.mAccountKey;
+        String contentUri = null;
+        long size =0;
+        try {
+            ContentResolver resolver = context.getContentResolver();
+            if (attachment.mUiDestination == UIProvider.AttachmentDestination.CACHE) {
+                Uri attUri = getAttachmentUri(accountId, attachmentId);
+                size = copyFile(in, resolver.openOutputStream(attUri));
+                contentUri = attUri.toString();
+            } else if (Utility.isExternalStorageMounted()) {
+                if (attachment.mFileName == null) {
+                    // TODO: This will prevent a crash but does not surface the underlying problem
+                    // to the user correctly.
+                    LogUtils.w(Logging.LOG_TAG, "Trying to save an attachment with no name: %d",
+                            attachmentId);
+                    throw new IOException("Can't save an attachment with no name");
+                }
+                File downloads = Environment.getExternalStoragePublicDirectory(
+                        Environment.DIRECTORY_DOWNLOADS);
+                downloads.mkdirs();
+                File file = Utility.createUniqueFile(downloads, attachment.mFileName);
+                size = copyFile(in, new FileOutputStream(file));
+                String absolutePath = file.getAbsolutePath();
+
+                // Although the download manager can scan media files, scanning only happens
+                // after the user clicks on the item in the Downloads app. So, we run the
+                // attachment through the media scanner ourselves so it gets added to
+                // gallery / music immediately.
+                MediaScannerConnection.scanFile(context, new String[] {absolutePath},
+                        null, null);
+
+                DownloadManager dm =
+                        (DownloadManager) context.getSystemService(Context.DOWNLOAD_SERVICE);
+                long id = dm.addCompletedDownload(attachment.mFileName, attachment.mFileName,
+                        false /* do not use media scanner */,
+                        attachment.mMimeType, absolutePath, size,
+                        true /* show notification */);
+                contentUri = dm.getUriForDownloadedFile(id).toString();
+
+            } else {
+                LogUtils.w(Logging.LOG_TAG,
+                        "Trying to save an attachment without external storage?");
+                throw new IOException();
+            }
+
+            // Update the attachment
+            cv.put(AttachmentColumns.SIZE, size);
+            cv.put(AttachmentColumns.CONTENT_URI, contentUri);
+            cv.put(AttachmentColumns.UI_STATE, UIProvider.AttachmentState.SAVED);
+        } catch (IOException e) {
+            // Handle failures here...
+            cv.put(AttachmentColumns.UI_STATE, UIProvider.AttachmentState.FAILED);
+        }
+        context.getContentResolver().update(uri, cv, null, null);
+
+        // If this is an inline attachment, update the body
+        if (contentUri != null && attachment.mContentId != null) {
+            Body body = Body.restoreBodyWithMessageId(context, attachment.mMessageKey);
+            if (body != null && body.mHtmlContent != null) {
+                cv.clear();
+                String html = body.mHtmlContent;
+                String contentIdRe =
+                        "\\s+(?i)src=\"cid(?-i):\\Q" + attachment.mContentId + "\\E\"";
+                String srcContentUri = " src=\"" + contentUri + "\"";
+                html = html.replaceAll(contentIdRe, srcContentUri);
+                cv.put(BodyColumns.HTML_CONTENT, html);
+                context.getContentResolver().update(
+                        ContentUris.withAppendedId(Body.CONTENT_URI, body.mId), cv, null, null);
+            }
+        }
+        return size;
     }
 }
