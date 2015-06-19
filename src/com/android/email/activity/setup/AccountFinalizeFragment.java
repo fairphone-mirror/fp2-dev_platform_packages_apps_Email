@@ -120,7 +120,11 @@ public class AccountFinalizeFragment extends Fragment {
             final ContentValues cv = new ContentValues();
             cv.put(EmailContent.AccountColumns.DISPLAY_NAME, mAccount.getDisplayName());
             cv.put(EmailContent.AccountColumns.SENDER_NAME, mAccount.getSenderName());
-            mAccount.update(getContext(), cv);
+            try {
+                mAccount.update(getContext(), cv);
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
 
             // Update the backup (side copy) of the accounts
             AccountBackupRestore.backup(getContext());

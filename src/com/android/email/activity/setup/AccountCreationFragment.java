@@ -189,7 +189,8 @@ public class AccountCreationFragment extends Fragment {
 
                     boolean createSuccess = false;
                     try {
-                        future.getResult();
+                        if(future != null)
+                            future.getResult();
                         createSuccess = true;
                     } catch (OperationCanceledException e) {
                         LogUtils.d(LogUtils.TAG, "addAccount was canceled");
@@ -255,7 +256,8 @@ public class AccountCreationFragment extends Fragment {
 
                 @Override
                 public Account loadInBackground() {
-                    account.refresh(mAppContext);
+                    if(account != null)
+                        account.refresh(mAppContext);
                     return account;
                 }
             };

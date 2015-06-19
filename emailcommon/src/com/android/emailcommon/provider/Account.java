@@ -251,8 +251,10 @@ public final class Account extends EmailContent implements Parcelable {
         Cursor c = context.getContentResolver().query(getUri(), Account.CONTENT_PROJECTION,
                 null, null, null);
         try {
-            c.moveToFirst();
-            restore(c);
+            if(c.getCount() > 0) {
+                c.moveToFirst();
+                restore(c);
+            }
         } finally {
             if (c != null) {
                 c.close();
