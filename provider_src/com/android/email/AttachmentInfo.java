@@ -199,6 +199,11 @@ public class AttachmentInfo {
      */
     public Intent getAttachmentIntent(Context context, long accountId) {
         Uri contentUri = getUriForIntent(context, accountId);
+        // Save to external because the package manager only handles
+        // file:// uris not content:// uris. We do the same
+        // workaround in UiProvider#getUiAttachmentsCursorForUIAttachments()
+        Uri tmpUri = Uri.parse(contentUri.toString().replace("content", "file"));
+        contentUri = tmpUri;
         Intent intent = new Intent(Intent.ACTION_VIEW);
         intent.setDataAndType(contentUri, mContentType);
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
