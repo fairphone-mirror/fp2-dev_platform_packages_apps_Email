@@ -11,6 +11,7 @@ import com.android.email.setup.AuthenticatorSetupIntentHelper;
 import com.android.emailcommon.provider.Account;
 import com.android.emailcommon.provider.HostAuth;
 import com.android.emailcommon.provider.Policy;
+import com.android.email.R;
 
 /**
  * Headless fragment to hold setup data for the account setup or settings flows
@@ -97,6 +98,7 @@ public class SetupDataFragment extends Fragment implements Parcelable {
             mIncomingProtocol = savedInstanceState.getString(SAVESTATE_INCOMING_PROTOCOL);
             mAmProtocol = savedInstanceState.getString(SAVESTATE_AM_PROTOCOL);
         }
+        mAccount.mSignature = getActivity().getString(R.string.signature_default);
         setRetainInstance(true);
     }
 
