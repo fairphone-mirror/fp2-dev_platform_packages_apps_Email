@@ -30,6 +30,9 @@ import com.android.emailcommon.provider.Policy;
 import com.android.mail.utils.LogUtils;
 
 import java.io.IOException;
+import java.net.URLEncoder;
+import java.io.UnsupportedEncodingException;
+
 
 /**
  * The EmailServiceProxy class provides a simple interface for the UI to call into the various
@@ -183,7 +186,11 @@ public class EmailServiceProxy extends ServiceProxy implements IEmailService {
         setTask(new ProxyTask() {
             @Override
             public void run() throws RemoteException{
-                mReturn = mService.autoDiscover(userName, password);
+                try{
+                    mReturn = mService.autoDiscover(URLEncoder.encode(userName, "UTF-8"), password);
+                }catch (UnsupportedEncodingException e){
+                    mReturn = mService.autoDiscover(userName, password);
+                }
             }
         }, "autoDiscover");
         waitForCompletion();
